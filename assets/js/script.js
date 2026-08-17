@@ -373,9 +373,152 @@ function renderProgresso() {
   });
 }
 
+// ---- Pesquisa por palavra-chave ----
+// Varre título, descrição curta/longa, resumo, base legal e perguntas do quiz
+// de todas as aulas, ignorando acento e maiúscula/minúscula na comparação.
+function normalizarBusca(str) {
+  return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function escapeHtml(str) {
+  return str.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function construirIndiceBusca() {
+  const indice = [];
+  modulos.forEach(modulo => {
+    modulo.aulas.forEach(aula => {
+      const base = { moduloTitulo: modulo.titulo, aulaId: aula.id, aulaTitulo: aula.titulo };
+      indice.push({ ...base, tipo: 'titulo', texto: aula.titulo, tab: 'sobre' });
+      indice.push({ ...base, tipo: 'descricao', texto: aula.curta, tab: 'sobre' });
+      indice.push({ ...base, tipo: 'descricao', texto: aula.desc, tab: 'sobre' });
+      aula.resumo.forEach(r => indice.push({ ...base, tipo: 'resumo', texto: r, tab: 'resumo' }));
+      (aula.baseLegal || []).forEach(bl => {
+        indice.push({ ...base, tipo: 'base legal', texto: bl.norma + ' — ' + bl.nota, tab: 'resumo' });
+      });
+      (aula.quiz || []).forEach(q => indice.push({ ...base, tipo: 'atividade', texto: q.pergunta, tab: 'atividade' }));
+    });
+  });
+  return indice;
+}
+const indiceBusca = construirIndiceBusca();
+
+// Recorta um trecho do texto ao redor da primeira ocorrência do termo (já
+// normalizado) e envolve a ocorrência original (com acento/maiúscula
+// preservados) em <mark>.
+function destacarTrecho(texto, termoNormalizado) {
+  const textoNormalizado = normalizarBusca(texto);
+  const pos = textoNormalizado.indexOf(termoNormalizado);
+  if (pos === -1) return escapeHtml(texto.length > 140 ? texto.slice(0, 140) + '…' : texto);
+
+  const janela = 60;
+  const inicioTrecho = Math.max(0, pos - janela);
+  const fimTrecho = Math.min(texto.length, pos + termoNormalizado.length + janela);
+  const trecho = texto.slice(inicioTrecho, fimTrecho);
+  const offset = pos - inicioTrecho;
+
+  const antes = trecho.slice(0, offset);
+  const meio = trecho.slice(offset, offset + termoNormalizado.length);
+  const depois = trecho.slice(offset + termoNormalizado.length);
+
+  const prefixo = inicioTrecho > 0 ? '…' : '';
+  const sufixo = fimTrecho < texto.length ? '…' : '';
+  return prefixo + escapeHtml(antes) + '<mark>' + escapeHtml(meio) + '</mark>' + escapeHtml(depois) + sufixo;
+}
+
+const ORDEM_TIPO_BUSCA = { titulo: 0, resumo: 1, descricao: 2, 'base legal': 3, atividade: 4 };
+const ROTULO_TIPO_BUSCA = { titulo: null, resumo: 'Resumo', descricao: null, 'base legal': 'Base legal', atividade: 'Atividade' };
+
+function buscarConteudo(query) {
+  const termo = normalizarBusca(query.trim());
+  if (termo.length < 2) return [];
+
+  const encontrados = indiceBusca.filter(item => normalizarBusca(item.texto).includes(termo));
+
+  // Mantém só o achado mais relevante por aula, pra não poluir a lista de resultados.
+  const porAula = new Map();
+  encontrados.forEach(item => {
+    const atual = porAula.get(item.aulaId);
+    if (!atual || ORDEM_TIPO_BUSCA[item.tipo] < ORDEM_TIPO_BUSCA[atual.tipo]) porAula.set(item.aulaId, item);
+  });
+
+  return Array.from(porAula.values())
+    .sort((a, b) => ORDEM_TIPO_BUSCA[a.tipo] - ORDEM_TIPO_BUSCA[b.tipo])
+    .slice(0, 8)
+    .map(item => ({ ...item, snippetHtml: destacarTrecho(item.texto, termo) }));
+}
+
+function renderResultadosBusca(query) {
+  const container = document.getElementById('nav-search-results');
+  if (!container) return;
+
+  if (query.trim().length < 2) {
+    container.hidden = true;
+    container.innerHTML = '';
+    return;
+  }
+
+  const resultados = buscarConteudo(query);
+  container.hidden = false;
+
+  if (resultados.length === 0) {
+    container.innerHTML = '<div class="search-empty">Nenhum resultado para "' + escapeHtml(query.trim()) + '".</div>';
+    return;
+  }
+
+  container.innerHTML = resultados.map(r => {
+    const rotulo = ROTULO_TIPO_BUSCA[r.tipo] ? ' · ' + ROTULO_TIPO_BUSCA[r.tipo] : '';
+    return '<button type="button" class="search-result" data-goto-aula="' + r.aulaId + '" data-goto-tab="' + r.tab + '">' +
+      '<div class="search-result-path">' + escapeHtml(r.moduloTitulo) + rotulo + '</div>' +
+      '<div class="search-result-title">' + escapeHtml(r.aulaTitulo) + '</div>' +
+      '<div class="search-result-snippet">' + r.snippetHtml + '</div>' +
+      '</button>';
+  }).join('');
+}
+
+function fecharBusca() {
+  const input = document.getElementById('nav-search-input');
+  const container = document.getElementById('nav-search-results');
+  if (input) input.value = '';
+  if (container) { container.hidden = true; container.innerHTML = ''; }
+}
+
+function irParaResultadoBusca(aulaId, tab) {
+  loadAula(aulaId);
+  showView('aula');
+  if (tab && tab !== 'sobre') {
+    const tabEl = document.querySelector('.tab[data-tab="' + tab + '"]');
+    if (tabEl) tabEl.click();
+  }
+  fecharBusca();
+}
+
+function initBusca() {
+  const input = document.getElementById('nav-search-input');
+  if (!input) return;
+  input.addEventListener('input', () => renderResultadosBusca(input.value));
+  input.addEventListener('focus', () => { if (input.value.trim().length >= 2) renderResultadosBusca(input.value); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') fecharBusca();
+    if (e.key === 'Enter') {
+      const primeiro = document.querySelector('#nav-search-results .search-result');
+      if (primeiro) primeiro.click();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.nav-search')) fecharBusca();
+  });
+}
+
 // Delegação de clique: cobre elementos criados dinamicamente (cards, nós da
 // trilha e aulas do accordion), sem depender da ordem em que foram renderizados.
 document.addEventListener('click', (e) => {
+  const resultadoBusca = e.target.closest('[data-goto-aula]');
+  if (resultadoBusca) {
+    irParaResultadoBusca(resultadoBusca.getAttribute('data-goto-aula'), resultadoBusca.getAttribute('data-goto-tab'));
+    return;
+  }
+
   const navEl = e.target.closest('[data-nav]');
   if (navEl) {
     e.preventDefault();
@@ -448,3 +591,4 @@ renderHome();
 renderTrilha();
 loadAula(1);
 atualizarNavProgresso();
+initBusca();
