@@ -28,6 +28,7 @@ O projeto foi concebido para funcionar integrado à plataforma Lumio, permitindo
 - Interface responsiva
 - Player de vídeo integrado ao Google Drive
 - Download de materiais em PDF
+- Busca por palavra-chave (título, resumo, descrição, base legal e atividades das aulas)
 - Navegação entre cursos
 - Estrutura modular
 - Fácil manutenção
@@ -127,7 +128,7 @@ O projeto segue uma estrutura modular.
 - [x] Página de aulas, com progresso, base legal e quiz por aula
 - [x] Vídeos publicados no Google Drive (14 aulas, `driveFileId` real em `config/cursos.js`)
 - [x] PDFs reais em `pdf/` (um por aula, ver `pdf/README.md`)
-- [ ] Sistema de pesquisa
+- [x] Sistema de pesquisa (busca por palavra-chave no conteúdo das aulas)
 - [ ] Melhorias de acessibilidade
 - [ ] Otimização de desempenho
 - [ ] Comparativo SISC x Gessuas x RMA lado a lado
