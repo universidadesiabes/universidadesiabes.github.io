@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 206" role="img" aria-label="GIZ, Gestão Escolar Integrada">
+  <rect x="0" y="0" width="160" height="160" rx="36" fill="#1A1A1A"/>
+  <path d="M106.9 53.1 A38 38 0 1 0 118 80 H84" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="194" cy="38" r="11" fill="#1A1A1A"/>
+  <path d="M194 66 V118" fill="none" stroke="#1A1A1A" stroke-width="18" stroke-linecap="round"/>
+  <path d="M232 66 H280 L232 118 H282" fill="none" stroke="#1A1A1A" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="0" y="196" font-family="Poppins, 'Segoe UI', Arial, sans-serif" font-size="22.5" font-weight="500" letter-spacing="0.2" fill="#1A1A1A">Gestão Escolar Integrada</text>
+</svg>
